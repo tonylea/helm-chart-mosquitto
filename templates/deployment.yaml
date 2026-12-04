@@ -1,0 +1,96 @@
+{{- $secret := required "existingSecret must name a Secret with one key per username and the password as its value" .Values.existingSecret }}
+{{- $image := printf "eclipse-mosquitto:%s" .Values.image.tag }}
+{{- $security := dict "allowPrivilegeEscalation" false "capabilities" (dict "drop" (list "ALL")) }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "mosquitto.fullname" . }}
+  labels:
+    {{- include "mosquitto.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "mosquitto.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "mosquitto.selectorLabels" . | nindent 8 }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsUser: 1883
+        runAsGroup: 1883
+        fsGroup: 1883
+        runAsNonRoot: true
+      initContainers:
+        - name: hash-passwords
+          image: {{ $image }}
+          command:
+            - sh
+            - -c
+            - |
+              set -eu
+              file=/mosquitto/auth/passwords
+              rm -f "$file"
+              create=-c
+              for entry in /users/*; do
+                [ -e "$entry" ] || continue
+                mosquitto_passwd $create -b "$file" "$(basename "$entry")" "$(cat "$entry")"
+                create=
+              done
+              [ -s "$file" ] || { echo "the Secret holds no users" >&2; exit 1; }
+          securityContext:
+            {{- toYaml $security | nindent 12 }}
+          volumeMounts:
+            - name: users
+              mountPath: /users
+              readOnly: true
+            - name: auth
+              mountPath: /mosquitto/auth
+      containers:
+        - name: mosquitto
+          image: {{ $image }}
+          ports:
+            - name: mqtt
+              containerPort: 1883
+            - name: http
+              containerPort: 9883
+          livenessProbe:
+            tcpSocket:
+              port: mqtt
+          readinessProbe:
+            tcpSocket:
+              port: mqtt
+          securityContext:
+            {{- toYaml $security | nindent 12 }}
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: config
+              mountPath: /mosquitto/config/mosquitto.conf
+              subPath: mosquitto.conf
+              readOnly: true
+            - name: auth
+              mountPath: /mosquitto/auth
+              readOnly: true
+            - name: data
+              mountPath: /mosquitto/data
+      volumes:
+        - name: config
+          configMap:
+            name: {{ include "mosquitto.fullname" . }}
+        - name: users
+          secret:
+            secretName: {{ $secret }}
+        - name: auth
+          emptyDir: {}
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "mosquitto.fullname" . }}
