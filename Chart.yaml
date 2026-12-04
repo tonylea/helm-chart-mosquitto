@@ -1,0 +1,9 @@
+apiVersion: v2
+name: mosquitto
+description: Eclipse Mosquitto MQTT broker with password login and a status page
+type: application
+version: 1.0.0
+appVersion: "2.1.4"
+home: https://mosquitto.org
+sources:
+  - https://github.com/tonylea/helm-chart-mosquitto

@@ -12,6 +12,11 @@
     "package-lock.json"
   ],
   "words": [
-    "kubeconform"
+    "httproute",
+    "kubeconform",
+    "mosquitto",
+    "mqtt",
+    "nindent",
+    "trunc"
   ]
 }

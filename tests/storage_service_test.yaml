@@ -1,0 +1,51 @@
+suite: storage and service
+templates:
+  - templates/pvc.yaml
+  - templates/service.yaml
+tests:
+  - it: claims 1Gi with the cluster default class
+    template: templates/pvc.yaml
+    asserts:
+      - equal:
+          path: spec.resources.requests.storage
+          value: 1Gi
+      - notExists:
+          path: spec.storageClassName
+      - equal:
+          path: spec.accessModes
+          value:
+            - ReadWriteOnce
+
+  - it: passes the size and storage class
+    template: templates/pvc.yaml
+    set:
+      persistence.size: 5Gi
+      persistence.storageClass: fast
+    asserts:
+      - equal:
+          path: spec.resources.requests.storage
+          value: 5Gi
+      - equal:
+          path: spec.storageClassName
+          value: fast
+
+  - it: is a ClusterIP Service with both ports
+    template: templates/service.yaml
+    asserts:
+      - equal:
+          path: spec.type
+          value: ClusterIP
+      - equal:
+          path: spec.ports[0].port
+          value: 1883
+      - equal:
+          path: spec.ports[1].port
+          value: 9883
+  - it: passes the Service type
+    template: templates/service.yaml
+    set:
+      service.type: LoadBalancer
+    asserts:
+      - equal:
+          path: spec.type
+          value: LoadBalancer
