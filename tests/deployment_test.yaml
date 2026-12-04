@@ -1,0 +1,96 @@
+suite: deployment
+templates:
+  - templates/deployment.yaml
+  - templates/configmap.yaml
+release:
+  name: broker
+set:
+  existingSecret: broker-users
+tests:
+  - it: fails when no Secret is named
+    template: templates/deployment.yaml
+    set:
+      existingSecret: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: existingSecret must name a Secret
+
+  - it: runs one replica with the Recreate strategy
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 1
+      - equal:
+          path: spec.strategy.type
+          value: Recreate
+
+  - it: uses the image tag from values in both containers
+    template: templates/deployment.yaml
+    set:
+      image.tag: 2.1.5-alpine
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: eclipse-mosquitto:2.1.5-alpine
+      - equal:
+          path: spec.template.spec.initContainers[0].image
+          value: eclipse-mosquitto:2.1.5-alpine
+
+  - it: mounts the named Secret for the init container
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes[1].secret.secretName
+          value: broker-users
+
+  - it: runs as 1883 without privileges
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsUser: 1883
+            runAsGroup: 1883
+            fsGroup: 1883
+            runAsNonRoot: true
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+
+  - it: has no resources by default
+    template: templates/deployment.yaml
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].resources
+  - it: passes resources through
+    template: templates/deployment.yaml
+    set:
+      resources:
+        requests:
+          memory: 32Mi
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests.memory
+          value: 32Mi
+
+  - it: claims the chart's own volume
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes[3].persistentVolumeClaim.claimName
+          value: broker-mosquitto
+
+  - it: carries a checksum of the config
+    template: templates/deployment.yaml
+    asserts:
+      - matchRegex:
+          path: spec.template.metadata.annotations["checksum/config"]
+          pattern: ^[0-9a-f]{64}$

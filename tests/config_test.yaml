@@ -1,0 +1,15 @@
+suite: config
+templates:
+  - templates/configmap.yaml
+tests:
+  - it: requires a login on the MQTT listener and serves the status page
+    asserts:
+      - matchRegex:
+          path: data["mosquitto.conf"]
+          pattern: allow_anonymous false
+      - matchRegex:
+          path: data["mosquitto.conf"]
+          pattern: plugin_opt_password_file /mosquitto/auth/passwords
+      - matchRegex:
+          path: data["mosquitto.conf"]
+          pattern: "listener 9883\nprotocol http_api\nhttp_dir /usr/share/mosquitto/dashboard"
