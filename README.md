@@ -1,42 +1,39 @@
-# App Name Helm Chart
+# Mosquitto Helm Chart
 
-![Downloads](https://img.shields.io/github/downloads/tonylea/helm-chart-app-name/total)
+Deploys the [Eclipse Mosquitto](https://mosquitto.org) MQTT broker from its [official image](https://hub.docker.com/_/eclipse-mosquitto), with password login and the built-in status page on port 9883.
 
-[One line: what the chart deploys, linked to the project, and the image it uses, linked to the image's source, with why that image (its official image, or the one the project's docs recommend).]
+```sh
+helm repo add mosquitto https://tonylea.github.io/helm-chart-mosquitto
+helm install mosquitto mosquitto/mosquitto --set existingSecret=mosquitto-users
+```
 
-[What makes the chart opinionated, and how it runs: replicas, the update strategy and why, and where App Name keeps its data.]
+## Logins
+
+`existingSecret` names a Secret that already exists in the release's namespace.
+Each key is a username and its value is the plain-text password:
+
+```yaml
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mosquitto-users
+stringData:
+  alice: correct-horse
+  bob: battery-staple
+```
+
+Changing a password needs a pod restart.
 
 ## Values
 
-[A table of every value in `values.yaml` and its default. A value with no default says what it needs, such as "none; required" or "none; the chart creates a claim".]
-
 | Value | Default |
 | --- | --- |
-
-## Fixed settings
-
-[The settings the chart sets for App Name that can't be changed in its web UI, each with why. Leave this section out if there are none.]
-
-## Requirements
-
-[What has to exist before an install: databases, Secrets and their keys, storage classes, and the Gateway API's `HTTPRoute` CRD when `httpRoute.enabled` is set.]
-
-## Usage
-
-```sh
-helm repo add app-name https://tonylea.github.io/helm-chart-app-name
-helm install app-name app-name/app-name --values my-values.yaml
-```
-
-[An example `my-values.yaml` that sets the required values.]
-
-## Development
-
-Pull requests run:
-
-- `helm lint --strict`, and the rendered chart checked by kubeconform against Kubernetes 1.37.
-- helm-unittest's tests in `tests/`.
-- [An install with chart-testing in a kind cluster, and what it installs against from `ci/kind`, if anything.]
-
-Commits follow Conventional Commits.
-Releases are versioned and tagged automatically from `main`, and published to the Helm repository on this repo's GitHub Pages.
+| `image.tag` | `2.1.4-alpine` |
+| `existingSecret` | none; required |
+| `persistence.size` | `1Gi` |
+| `persistence.storageClass` | empty; the cluster default |
+| `service.type` | `ClusterIP` |
+| `httpRoute.enabled` | `false` |
+| `httpRoute.parentRefs` | `[]`; required when enabled |
+| `httpRoute.hostnames` | `[]` |
+| `resources` | `{}` |
